@@ -1,3 +1,4 @@
+import os
 import sys
 from enum import StrEnum
 
@@ -18,7 +19,24 @@ INFO_HEIGHT = 60
 INFO_LINE1HEIGHT = 30
 INFO_LINE2HEIGHT = 10
 
-PIECE_COLOUR = (255, 255, 255)
+LINE_COLOUR = (255, 255, 255)
+BACKGROUND_COLOUR = (0, 0, 0)
+MASK_COLOUR = (255,255,255)
+
+# Get file from (this file's dir)/images to use to show tiles
+OS_PATH = os.path.join(os.path.dirname(__file__), "images")
+O_PIECE_PATH = os.path.join(OS_PATH, "o.png")
+X_PIECE_PATH = os.path.join(OS_PATH, "x.png")
+
+#Load as a pygame object of CHECK_SIZE
+O_PIECE = pygame.image.load(O_PIECE_PATH)
+O_PIECE = pygame.transform.scale(O_PIECE, (CHECK_SIZE, CHECK_SIZE))
+X_PIECE = pygame.image.load(X_PIECE_PATH)
+X_PIECE = pygame.transform.scale(X_PIECE, (CHECK_SIZE, CHECK_SIZE))
+
+# Mask the white background of the pieces
+O_PIECE.set_colorkey(MASK_COLOUR)
+X_PIECE.set_colorkey(MASK_COLOUR)
 
 class GameModel:
     """
@@ -45,18 +63,23 @@ class TileView:
         self._tile_y = tile_y
         self._centre_x = tile_x * CHECK_SIZE + CHECK_SIZE // 2 + LINE_WIDTH * tile_x
         self._centre_y = tile_y * CHECK_SIZE + CHECK_SIZE // 2 + LINE_WIDTH * tile_y
-        self.text_rect = pygame.Rect(self._centre_x - CHECK_SIZE // 2, self._centre_y - CHECK_SIZE // 2, CHECK_SIZE, CHECK_SIZE)
+        self.image_rect = pygame.Rect(self._centre_x - CHECK_SIZE // 2, self._centre_y - CHECK_SIZE // 2, CHECK_SIZE, CHECK_SIZE)
         
     def draw(self, screen):
-        text = self._game.board[self._tile_y][self._tile_x]
-        if text:
-            text_surf = gui_font.render(text, True, PIECE_COLOUR)
-            text_rect = text_surf.get_rect(center = (self._centre_x, self._centre_y))
-            screen.blit(text_surf, text_rect)
+        tile = self._game.board[self._tile_y][self._tile_x]
+        # Load up the appropriate image for the tile
+        if tile == 'o':
+            screen.blit(O_PIECE, self.image_rect)
+        elif tile == 'x':
+            screen.blit(X_PIECE, self.image_rect)
+        elif tile == '':
+            pygame.draw.rect(screen, BACKGROUND_COLOUR, self.image_rect)
+        else:
+            raise ValueError(f"Invalid tile value: {tile}")
 
     def is_clicked(self):
         mouse_x, mouse_y = pygame.mouse.get_pos()
-        return self.text_rect.collidepoint(mouse_x, mouse_y) and pygame.mouse.get_pressed()[0]
+        return self.image_rect.collidepoint(mouse_x, mouse_y) and pygame.mouse.get_pressed()[0]
 
 class InfoView:
     """
@@ -68,8 +91,8 @@ class InfoView:
     def draw(self, screen):
         line1_text = str(self._game.state)
         line2_text = "(Click to reset)" if self._game.state != GameState.X_TURN and self._game.state != GameState.O_TURN else ""
-        line1_surf = gui_font.render(line1_text, True, PIECE_COLOUR)
-        line2_surf = gui_font.render(line2_text, True, PIECE_COLOUR)
+        line1_surf = gui_font.render(line1_text, True, LINE_COLOUR)
+        line2_surf = gui_font.render(line2_text, True, LINE_COLOUR)
         line1_rect = line1_surf.get_rect(center = (BOARD_SIZE // 2, BOARD_SIZE + INFO_LINE1HEIGHT // 2))
         line2_rect = line2_surf.get_rect(center = (BOARD_SIZE // 2, BOARD_SIZE + INFO_LINE1HEIGHT + INFO_LINE2HEIGHT // 2))
         screen.blit(line1_surf, line1_rect)
@@ -89,8 +112,8 @@ class BoardView:
     def draw(self, screen):
         # Draw the traditional # grid for the Tic-Tac-Toe board
         for i in range(1, 3):
-            pygame.draw.line(screen, PIECE_COLOUR, (0, i * CHECK_SIZE + LINE_WIDTH * i), (BOARD_SIZE, i * CHECK_SIZE + LINE_WIDTH * i), LINE_WIDTH)
-            pygame.draw.line(screen, PIECE_COLOUR, (i * CHECK_SIZE + LINE_WIDTH * i, 0), (i * CHECK_SIZE + LINE_WIDTH * i, BOARD_SIZE), LINE_WIDTH)
+            pygame.draw.line(screen, LINE_COLOUR, (0, i * CHECK_SIZE + LINE_WIDTH * i), (BOARD_SIZE, i * CHECK_SIZE + LINE_WIDTH * i), LINE_WIDTH)
+            pygame.draw.line(screen, LINE_COLOUR, (i * CHECK_SIZE + LINE_WIDTH * i, 0), (i * CHECK_SIZE + LINE_WIDTH * i, BOARD_SIZE), LINE_WIDTH)
         for row in self._tiles:
             for tile in row:
                 tile.draw(screen)
@@ -139,8 +162,9 @@ while True:
         print("Game reset")
         continue
     next_move = board_view.get_next_piece()
-    if next_move != last_move:
-        print(f"Next move: {next_move}")
+    if next_move != last_move and next_move is not None:
+        row, col = next_move
+        print(f"Next move: [{row}, {col}]")
         last_move = next_move
     if game.state != last_game_state:
         last_game_state = game.state
